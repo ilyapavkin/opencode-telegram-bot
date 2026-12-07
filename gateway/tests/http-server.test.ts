@@ -3,7 +3,7 @@ import http from "node:http";
 import test from "node:test";
 import { createGatewayRequestHandler } from "../src/http-server.js";
 import { ReadinessCoordinator } from "../src/readiness.js";
-import type { GatewayConfig } from "../src/types.js";
+import type { GatewayConfig, ReadinessSnapshot } from "../src/types.js";
 
 const secret = "test-secret";
 
@@ -86,4 +86,48 @@ test("protects control and proxy routes while leaving liveness public", async (t
   const wake = await fetch(url(gatewayPort, "/wake"), { method: "POST", headers });
   assert.equal(wake.status, 200);
   assert.equal((await wake.json()).woke, false);
+});
+
+test("does not wake the target for an unavailable proxy request", async (t) => {
+  let wakeAttempts = 0;
+  const config: GatewayConfig = {
+    bindHost: "127.0.0.1",
+    port: 0,
+    targetIp: "127.0.0.1",
+    targetPort: 4096,
+    gatewaySecret: secret,
+    wolMacAddress: "aa:bb:cc:dd:ee:ff",
+    wolBroadcastAddress: "127.0.0.1",
+    readinessTimeoutMs: 100,
+    readinessPollIntervalMs: 1,
+    readinessProbeTimeoutMs: 50,
+  };
+  const snapshot: ReadinessSnapshot = {
+    checkedAt: new Date().toISOString(),
+    latencyMs: 1,
+    targetReachable: false,
+    openCodeReachable: false,
+    healthy: false,
+    authenticationRequired: false,
+    error: "offline",
+  };
+  const readiness = new ReadinessCoordinator(
+    config,
+    { check: async () => snapshot },
+    { send: async () => { wakeAttempts++; } },
+  );
+  const gateway = http.createServer(createGatewayRequestHandler(config, readiness, Date.now()));
+  const gatewayPort = await listen(gateway);
+  t.after(() => gateway.close());
+
+  const response = await fetch(url(gatewayPort, "/events"), {
+    headers: { "X-Gateway-Secret": secret },
+  });
+
+  assert.equal(response.status, 503);
+  assert.equal(wakeAttempts, 0);
+  assert.deepEqual(await response.json(), {
+    error: "offline",
+    readiness: snapshot,
+  });
 });

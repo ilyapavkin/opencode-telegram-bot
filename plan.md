@@ -89,10 +89,11 @@ It will:
 ### OpenCode request while the computer is offline
 
 1. The gateway detects that the target is unavailable.
-2. The gateway sends a Wake-on-LAN magic packet.
-3. The gateway waits for the configured target IP and port, using bounded retries and a timeout.
-4. Once OpenCode is ready, the original request is proxied.
-5. The bot reports a clear failure if the timeout expires.
+2. The gateway returns a clear unavailable response without sending Wake-on-LAN.
+3. The user sends `/wake` when they want to power on the computer.
+4. The gateway sends a Wake-on-LAN magic packet and waits for the configured target IP and port, using bounded retries and a timeout.
+5. Once OpenCode is ready, normal requests are proxied.
+6. The bot reports a clear failure if the wake timeout expires.
 
 Concurrent wake requests must share one readiness operation so a burst of messages does not generate uncontrolled wake attempts.
 

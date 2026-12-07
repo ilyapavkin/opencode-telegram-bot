@@ -2,15 +2,16 @@
 
 The gateway is a small authenticated HTTP service that runs on the LAN-capable
 Swarm node. It exposes the OpenCode V1 API through the private overlay network,
-wakes a configured computer when necessary, and waits for OpenCode to become
-ready before forwarding requests.
+checks whether a configured computer is ready, and forwards requests only when
+OpenCode is available.
 
 ## Endpoints
 
 - `GET /health/live` is unauthenticated and never contacts the target.
 - `GET /status` requires `X-Gateway-Secret` and performs a read-only readiness check.
 - `POST /wake` requires `X-Gateway-Secret`, sends Wake-on-LAN when needed, and waits for readiness.
-- Every other path requires `X-Gateway-Secret` and is proxied to the fixed target OpenCode server.
+- Every other path requires `X-Gateway-Secret`, performs a read-only readiness check, and is proxied to the fixed target OpenCode server when ready.
+- An unavailable target returns `503` for other paths. Those requests never send Wake-on-LAN.
 
 The proxy preserves HTTP responses and SSE streams. It removes the gateway
 secret before forwarding the request and never accepts a destination address
