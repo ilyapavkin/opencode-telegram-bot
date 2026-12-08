@@ -72,12 +72,12 @@ export async function proxyOpenCodeRequest(
     return;
   }
 
-  const wakeResult = await readiness.ensureReady();
-  if (!wakeResult.ready) {
+  const snapshot = await readiness.check();
+  if (!snapshot.healthy) {
     req.resume();
     json(res, 503, {
-      error: wakeResult.error ?? "OpenCode target is not ready",
-      readiness: wakeResult.snapshot,
+      error: snapshot.error ?? "OpenCode target is not ready",
+      readiness: snapshot,
     });
     return;
   }
